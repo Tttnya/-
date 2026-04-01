@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MindSync — Нейроинтерфейс управления</title>
+  <style>
+    :root {
+      --bg: #0a0e1a;
+      --bg2: #111827;
+      --bg3: #1e2736;
+      --accent: #6c63ff;
+      --accent2: #00d4ff;
+      --accent3: #ff6b6b;
+      --green: #00e676;
+      --yellow: #ffd740;
+      --text: #e2e8f0;
+      --text2: #94a3b8;
+      --border: #2d3748;
+      --card: #161d2e;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── HEADER ── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 28px;
+      background: rgba(10,14,26,0.95);
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 100;
+      backdrop-filter: blur(12px);
+    }
+    .logo {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 1.3rem; font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .logo-icon { font-size: 1.6rem; -webkit-text-fill-color: initial; }
+    .header-status {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.82rem; color: var(--text2);
+    }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--green);
+      animation: pulse-dot 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse-dot {
+      0%,100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(1.3); }
+    }
+    .header-nav { display: flex; gap: 8px; }
+    .nav-btn {
+      padding: 6px 14px; border-radius: 20px; border: 1px solid var(--border);
+      background: transparent; color: var(--text2); cursor: pointer;
+      font-size: 0.8rem; transition: all .2s;
+    }
+    .nav-btn:hover, .nav-btn.active {
+      background: var(--accent); border-color: var(--accent); color: #fff;
+    }
+
+    /* ── LAYOUT ── */
+    .main-layout {
+      display: grid;
+      grid-template-columns: 260px 1fr 300px;
+      grid-template-rows: auto 1fr;
+      gap: 0;
+      height: calc(100vh - 57px);
+    }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      background: var(--bg2);
+      border-right: 1px solid var(--border);
+      padding: 20px 16px;
+      overflow-y: auto;
+      display: flex; flex-direction: column; gap: 20px;
+    }
+
+    .section-title {
+      font-size: 0.7rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: .1em; color: var(--text2); margin-bottom: 10px;
+    }
+
+    /* Focus Meter */
+    .focus-meter {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .focus-value {
+      font-size: 2.8rem; font-weight: 800; text-align: center;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      line-height: 1;
+    }
+    .focus-label { text-align: center; color: var(--text2); font-size: 0.75rem; margin: 4px 0 12px; }
+    .focus-bar-track {
+      height: 8px; background: var(--bg3); border-radius: 4px; overflow: hidden;
+    }
+    .focus-bar-fill {
+      height: 100%; border-radius: 4px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      transition: width 0.5s ease;
+    }
+    .focus-states {
+      display: flex; justify-content: space-between;
+      margin-top: 8px; font-size: 0.7rem; color: var(--text2);
+    }
+
+    /* Brainwave bands */
+    .bands { display: flex; flex-direction: column; gap: 8px; }
+    .band-row {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .band-name {
+      width: 40px; font-size: 0.75rem; font-weight: 600; color: var(--text2);
+    }
+    .band-bar-track {
+      flex: 1; height: 6px; background: var(--bg3); border-radius: 3px; overflow: hidden;
+    }
+    .band-bar-fill {
+      height: 100%; border-radius: 3px; transition: width 0.4s ease;
+    }
+    .band-hz { font-size: 0.65rem; color: var(--text2); width: 50px; text-align: right; }
+
+    /* Signal quality */
+    .signal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .signal-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px; text-align: center;
+    }
+    .signal-val { font-size: 1.1rem; font-weight: 700; }
+    .signal-key { font-size: 0.65rem; color: var(--text2); margin-top: 2px; }
+
+    /* ── MAIN CENTER ── */
+    .center-panel {
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+
+    /* EEG Canvas */
+    .eeg-section {
+      padding: 16px 20px 0;
+    }
+    .eeg-header {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;
+    }
+    .eeg-title { font-size: 0.75rem; font-weight: 600; color: var(--text2); }
+    .eeg-channels { display: flex; gap: 6px; }
+    .ch-tag {
+      font-size: 0.65rem; padding: 2px 8px; border-radius: 10px;
+      border: 1px solid var(--border); color: var(--text2); cursor: pointer; transition: all .2s;
+    }
+    .ch-tag.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    #eegCanvas {
+      width: 100%; height: 120px; border-radius: 8px;
+      background: var(--card); border: 1px solid var(--border);
+      display: block;
+    }
+
+    /* Thought Command Area */
+    .command-area {
+      flex: 1; padding: 16px 20px; overflow-y: auto;
+    }
+    .command-header {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;
+    }
+    .command-title { font-size: 1rem; font-weight: 700; }
+    .calibrate-btn {
+      padding: 6px 16px; border-radius: 20px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none; color: #fff; cursor: pointer; font-size: 0.8rem;
+      transition: opacity .2s;
+    }
+    .calibrate-btn:hover { opacity: 0.85; }
+
+    /* Thought commands grid */
+    .thoughts-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px;
+    }
+    .thought-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 10px;
+      text-align: center; cursor: pointer;
+      transition: all .25s; position: relative; overflow: hidden;
+      user-select: none;
+    }
+    .thought-card::before {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      opacity: 0; transition: opacity .25s;
+    }
+    .thought-card:hover::before { opacity: 0.08; }
+    .thought-card.active::before { opacity: 0.18; }
+    .thought-card.active { border-color: var(--accent); transform: scale(0.97); }
+    .thought-card.firing {
+      animation: fire-flash 0.4s ease;
+    }
+    @keyframes fire-flash {
+      0% { box-shadow: 0 0 0 0 rgba(108,99,255,0.8); }
+      100% { box-shadow: 0 0 20px 10px rgba(108,99,255,0); }
+    }
+    .thought-icon { font-size: 1.6rem; margin-bottom: 6px; position: relative; z-index: 1; }
+    .thought-name { font-size: 0.75rem; font-weight: 600; position: relative; z-index: 1; }
+    .thought-conf {
+      font-size: 0.65rem; color: var(--text2); margin-top: 3px; position: relative; z-index: 1;
+    }
+    .thought-shortcut {
+      position: absolute; top: 6px; right: 8px;
+      font-size: 0.6rem; color: var(--text2); z-index: 1;
+    }
+
+    /* Recognition display */
+    .recognition-box {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px; margin-bottom: 16px;
+    }
+    .rec-label { font-size: 0.72rem; color: var(--text2); margin-bottom: 8px; }
+    .rec-command {
+      font-size: 1.5rem; font-weight: 800;
+      background: linear-gradient(135deg, var(--accent2), var(--green));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      min-height: 40px; display: flex; align-items: center;
+    }
+    .rec-command.idle { -webkit-text-fill-color: var(--text2); font-size: 1rem; font-weight: 400; }
+    .rec-meta {
+      display: flex; gap: 12px; margin-top: 8px;
+    }
+    .rec-chip {
+      font-size: 0.7rem; padding: 3px 10px; border-radius: 20px;
+      background: var(--bg3); color: var(--text2);
+    }
+    .rec-chip.ok { background: rgba(0,230,118,0.15); color: var(--green); }
+
+    /* ── RIGHT PANEL (Devices) ── */
+    .right-panel {
+      background: var(--bg2);
+      border-left: 1px solid var(--border);
+      padding: 20px 16px;
+      overflow-y: auto;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+
+    .device-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px;
+      transition: border-color .2s;
+    }
+    .device-card.on { border-color: rgba(108,99,255,0.5); }
+    .device-header {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;
+    }
+    .device-info { display: flex; align-items: center; gap: 8px; }
+    .device-icon { font-size: 1.4rem; }
+    .device-name { font-size: 0.88rem; font-weight: 600; }
+    .device-room { font-size: 0.68rem; color: var(--text2); }
+
+    /* Toggle */
+    .toggle {
+      width: 38px; height: 20px; border-radius: 10px;
+      background: var(--bg3); border: none; cursor: pointer;
+      position: relative; transition: background .2s;
+    }
+    .toggle::after {
+      content: ''; position: absolute;
+      top: 3px; left: 3px;
+      width: 14px; height: 14px; border-radius: 50%;
+      background: var(--text2); transition: all .2s;
+    }
+    .toggle.on { background: var(--accent); }
+    .toggle.on::after { left: calc(100% - 17px); background: #fff; }
+
+    /* Slider control */
+    .device-slider-wrap { display: flex; align-items: center; gap: 8px; }
+    .device-slider {
+      flex: 1; -webkit-appearance: none; height: 4px;
+      background: var(--bg3); border-radius: 2px; outline: none;
+    }
+    .device-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+      background: var(--accent); cursor: pointer;
+    }
+    .slider-val { font-size: 0.75rem; color: var(--text2); width: 32px; text-align: right; }
+
+    /* Color picker */
+    .color-picker { display: flex; gap: 6px; flex-wrap: wrap; }
+    .color-dot {
+      width: 20px; height: 20px; border-radius: 50%; cursor: pointer;
+      border: 2px solid transparent; transition: border-color .2s;
+    }
+    .color-dot.selected { border-color: #fff; }
+
+    /* ── COMMAND LOG ── */
+    .cmd-log-section { padding: 0 20px 16px; }
+    .cmd-log {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; max-height: 130px; overflow-y: auto;
+    }
+    .log-entry {
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 12px; border-bottom: 1px solid var(--border);
+      font-size: 0.75rem;
+    }
+    .log-entry:last-child { border-bottom: none; }
+    .log-time { color: var(--text2); min-width: 55px; font-family: monospace; }
+    .log-cmd { color: var(--accent2); font-weight: 600; }
+    .log-target { color: var(--text); }
+    .log-conf { color: var(--green); margin-left: auto; }
+
+    /* ── MODAL (Calibration) ── */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 999; backdrop-filter: blur(4px);
+      opacity: 0; pointer-events: none; transition: opacity .3s;
+    }
+    .modal-overlay.open { opacity: 1; pointer-events: all; }
+    .modal {
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 16px; padding: 32px; max-width: 420px; width: 90%;
+      transform: translateY(20px); transition: transform .3s;
+    }
+    .modal-overlay.open .modal { transform: translateY(0); }
+    .modal-title { font-size: 1.2rem; font-weight: 700; margin-bottom: 8px; }
+    .modal-sub { color: var(--text2); font-size: 0.85rem; margin-bottom: 24px; }
+    .cal-step {
+      display: flex; align-items: center; gap: 12px; margin-bottom: 16px;
+      padding: 12px; background: var(--card); border-radius: 10px;
+    }
+    .cal-num {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: var(--accent); display: flex; align-items: center; justify-content: center;
+      font-size: 0.8rem; font-weight: 700; flex-shrink: 0;
+    }
+    .cal-text { font-size: 0.82rem; }
+    .cal-progress {
+      height: 6px; background: var(--bg3); border-radius: 3px; margin: 20px 0;
+      overflow: hidden;
+    }
+    .cal-progress-fill {
+      height: 100%; background: linear-gradient(90deg, var(--accent), var(--green));
+      border-radius: 3px; transition: width 0.3s ease;
+    }
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+    .btn-secondary {
+      padding: 9px 20px; border-radius: 8px; border: 1px solid var(--border);
+      background: transparent; color: var(--text); cursor: pointer; font-size: 0.85rem;
+    }
+    .btn-primary {
+      padding: 9px 20px; border-radius: 8px; border: none;
+      background: var(--accent); color: #fff; cursor: pointer; font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    /* ── SCROLLBAR ── */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg2); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 900px) {
+      .main-layout { grid-template-columns: 1fr; grid-template-rows: auto; }
+      .sidebar, .right-panel { display: none; }
+      .thoughts-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <span class="logo-icon">🧠</span> MindSync
+  </div>
+  <nav class="header-nav">
+    <button class="nav-btn active" onclick="setView('dashboard')">Панель</button>
+    <button class="nav-btn" onclick="setView('training')">Обучение</button>
+    <button class="nav-btn" onclick="setView('analytics')">Аналитика</button>
+    <button class="nav-btn" onclick="setView('settings')">Настройки</button>
+  </nav>
+  <div class="header-status">
+    <div class="status-dot"></div>
+    <span id="statusText">Нейроинтерфейс подключён • NeuroLink Pro</span>
+  </div>
+</header>
+
+<!-- MAIN LAYOUT -->
+<div class="main-layout">
+
+  <!-- ─── LEFT SIDEBAR ─── -->
+  <aside class="sidebar">
+    <!-- Focus Meter -->
+    <div>
+      <div class="section-title">Концентрация</div>
+      <div class="focus-meter">
+        <div class="focus-value" id="focusValue">78</div>
+        <div class="focus-label">% фокуса</div>
+        <div class="focus-bar-track">
+          <div class="focus-bar-fill" id="focusBar" style="width:78%"></div>
+        </div>
+        <div class="focus-states">
+          <span>Расслаблен</span><span>Сфокусирован</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Brainwave Bands -->
+    <div>
+      <div class="section-title">Ритмы мозга</div>
+      <div class="bands" id="bandsContainer">
+        <!-- rendered by JS -->
+      </div>
+    </div>
+
+    <!-- Signal Quality -->
+    <div>
+      <div class="section-title">Качество сигнала</div>
+      <div class="signal-grid">
+        <div class="signal-card">
+          <div class="signal-val" id="sigStrength" style="color:var(--green)">94%</div>
+          <div class="signal-key">Сигнал</div>
+        </div>
+        <div class="signal-card">
+          <div class="signal-val" id="sigLatency" style="color:var(--accent2)">12ms</div>
+          <div class="signal-key">Задержка</div>
+        </div>
+        <div class="signal-card">
+          <div class="signal-val" id="sigAccuracy" style="color:var(--yellow)">87%</div>
+          <div class="signal-key">Точность</div>
+        </div>
+        <div class="signal-card">
+          <div class="signal-val" id="sigChannels" style="color:var(--accent)">16</div>
+          <div class="signal-key">Каналов</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Session Info -->
+    <div>
+      <div class="section-title">Сессия</div>
+      <div class="signal-grid">
+        <div class="signal-card">
+          <div class="signal-val" id="sessionTime" style="color:var(--text)">00:00</div>
+          <div class="signal-key">Время</div>
+        </div>
+        <div class="signal-card">
+          <div class="signal-val" id="cmdCount" style="color:var(--accent)">0</div>
+          <div class="signal-key">Команд</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ─── CENTER PANEL ─── -->
+  <main class="center-panel">
+    <!-- EEG Strip -->
+    <div class="eeg-section">
+      <div class="eeg-header">
+        <span class="eeg-title">ЭЭГ — Мозговая активность в реальном времени</span>
+        <div class="eeg-channels">
+          <span class="ch-tag active" onclick="setChannel(this,'F3')">F3</span>
+          <span class="ch-tag" onclick="setChannel(this,'Fz')">Fz</span>
+          <span class="ch-tag" onclick="setChannel(this,'F4')">F4</span>
+          <span class="ch-tag" onclick="setChannel(this,'Cz')">Cz</span>
+          <span class="ch-tag" onclick="setChannel(this,'P3')">P3</span>
+        </div>
+      </div>
+      <canvas id="eegCanvas"></canvas>
+    </div>
+
+    <!-- Command Area -->
+    <div class="command-area">
+      <div class="command-header">
+        <span class="command-title">Мысленные команды</span>
+        <button class="calibrate-btn" onclick="openModal()">⚙ Калибровка</button>
+      </div>
+
+      <!-- Recognition box -->
+      <div class="recognition-box" id="recognitionBox">
+        <div class="rec-label">Распознанная команда</div>
+        <div class="rec-command idle" id="recCommand">Нет активной команды...</div>
+        <div class="rec-meta" id="recMeta">
+          <span class="rec-chip" id="recConf">Уверенность: —</span>
+          <span class="rec-chip" id="recTime">Время распознавания: —</span>
+          <span class="rec-chip" id="recStatus">Ожидание</span>
+        </div>
+      </div>
+
+      <!-- Thoughts Grid -->
+      <div class="thoughts-grid" id="thoughtsGrid">
+        <!-- rendered by JS -->
+      </div>
+    </div>
+
+    <!-- Command Log -->
+    <div class="cmd-log-section">
+      <div class="section-title" style="margin-bottom:8px">Журнал команд</div>
+      <div class="cmd-log" id="cmdLog">
+        <div class="log-entry">
+          <span class="log-time">—</span>
+          <span class="log-cmd">Система</span>
+          <span class="log-target">Ожидание нейронного сигнала...</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ─── RIGHT PANEL ─── -->
+  <aside class="right-panel">
+    <div class="section-title">Подключённые устройства</div>
+    <div id="devicesContainer"><!-- rendered by JS --></div>
+  </aside>
+</div>
+
+<!-- CALIBRATION MODAL -->
+<div class="modal-overlay" id="calModal">
+  <div class="modal">
+    <div class="modal-title">🎯 Калибровка нейроинтерфейса</div>
+    <div class="modal-sub">Следуйте инструкциям для точной настройки распознавания мысленных команд</div>
+
+    <div class="cal-step"><div class="cal-num">1</div><div class="cal-text">Наденьте гарнитуру NeuroLink и убедитесь в плотном контакте электродов с кожей головы</div></div>
+    <div class="cal-step"><div class="cal-num">2</div><div class="cal-text">Закройте глаза и расслабьтесь на 10 секунд — система запишет базовый уровень активности</div></div>
+    <div class="cal-step"><div class="cal-num">3</div><div class="cal-text">Последовательно представляйте каждое действие: движение вправо, влево, вперёд, стоп</div></div>
+    <div class="cal-step"><div class="cal-num">4</div><div class="cal-text">Подтвердите успешность калибровки — порог уверенности должен быть выше 75%</div></div>
+
+    <div class="cal-progress">
+      <div class="cal-progress-fill" id="calProgressFill" style="width:0%"></div>
+    </div>
+    <div style="text-align:center; font-size:0.8rem; color:var(--text2)" id="calProgressText">Нажмите «Начать» для запуска калибровки</div>
+
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal()">Отмена</button>
+      <button class="btn-primary" id="calBtn" onclick="startCalibration()">Начать</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════════ */
+const state = {
+  focus: 78,
+  bands: {
+    Delta: { hz: '0.5–4 Hz', color: '#ff6b6b', value: 15 },
+    Theta: { hz: '4–8 Hz',   color: '#ffd740', value: 22 },
+    Alpha: { hz: '8–13 Hz',  color: '#00d4ff', value: 42 },
+    Beta:  { hz: '13–30 Hz', color: '#6c63ff', value: 68 },
+    Gamma: { hz: '30–100 Hz',color: '#00e676', value: 35 },
+  },
+  devices: [
+    { id: 'd1', icon: '💡', name: 'Освещение', room: 'Гостиная', on: true,  type: 'light',    brightness: 70, color: '#ffe680' },
+    { id: 'd2', icon: '🎵', name: 'Музыка',    room: 'Весь дом',  on: true,  type: 'music',    volume: 45 },
+    { id: 'd3', icon: '📺', name: 'Телевизор',  room: 'Гостиная', on: false, type: 'tv',       channel: 1 },
+    { id: 'd4', icon: '❄️', name: 'Климат',    room: 'Спальня',   on: true,  type: 'climate',  temp: 22 },
+    { id: 'd5', icon: '🖥️', name: 'ПК',        room: 'Офис',      on: true,  type: 'pc',       action: 'idle' },
+  ],
+  thoughts: [
+    { id: 't1', icon: '👁️',  name: 'Взгляд вправо', key: '→', action: 'look_right', conf: 92 },
+    { id: 't2', icon: '👁️‍🗨️', name: 'Взгляд влево',  key: '←', action: 'look_left',  conf: 89 },
+    { id: 't3', icon: '🔼',  name: 'Вперёд',         key: '↑', action: 'move_fwd',   conf: 85 },
+    { id: 't4', icon: '⏸️',  name: 'Стоп',           key: '⎵', action: 'stop',       conf: 97 },
+    { id: 't5', icon: '🔆',  name: 'Свет вкл/выкл',  key: 'L', action: 'toggle_light', conf: 78 },
+    { id: 't6', icon: '🔊',  name: 'Громче',         key: '+', action: 'vol_up',     conf: 81 },
+    { id: 't7', icon: '🔇',  name: 'Тише',           key: '−', action: 'vol_dn',     conf: 83 },
+    { id: 't8', icon: '📋',  name: 'Выбрать',        key: '↵', action: 'select',     conf: 90 },
+  ],
+  cmdLog: [],
+  sessionStart: Date.now(),
+  cmdCount: 0,
+  activeThought: null,
+};
+
+/* ═══════════════════════════════════════════════════════
+   EEG CANVAS
+═══════════════════════════════════════════════════════ */
+const canvas = document.getElementById('eegCanvas');
+const ctx = canvas.getContext('2d');
+let eegPhase = 0;
+let eegLines = [];
+
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * devicePixelRatio;
+  canvas.height = rect.height * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+}
+
+function initEEGLines() {
+  const colors = ['#6c63ff','#00d4ff','#00e676','#ffd740','#ff6b6b'];
+  const offsets = [0, 0.4, 0.8, 1.2, 1.6];
+  const amps = [18, 14, 22, 10, 16];
+  const freqs = [0.8, 1.3, 2.1, 0.5, 1.8];
+  eegLines = colors.map((c,i) => ({ color: c, offset: offsets[i], amp: amps[i], freq: freqs[i] }));
+}
+
+function drawEEG() {
+  const W = canvas.width / devicePixelRatio;
+  const H = canvas.height / devicePixelRatio;
+  ctx.clearRect(0, 0, W, H);
+
+  // grid lines
+  ctx.strokeStyle = 'rgba(45,55,72,0.6)';
+  ctx.lineWidth = 0.5;
+  for (let i = 1; i < 4; i++) {
+    ctx.beginPath(); ctx.moveTo(0, H*i/4); ctx.lineTo(W, H*i/4); ctx.stroke();
+  }
+  for (let i = 1; i < 8; i++) {
+    ctx.beginPath(); ctx.moveTo(W*i/8, 0); ctx.lineTo(W*i/8, H); ctx.stroke();
+  }
+
+  eegLines.forEach(line => {
+    const focus_boost = (state.focus / 100) * 0.5 + 0.5;
+    ctx.beginPath();
+    ctx.strokeStyle = line.color;
+    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = 0.8;
+    for (let x = 0; x <= W; x++) {
+      const t = (x / W) * 8 * Math.PI + eegPhase + line.offset * 10;
+      const spike = Math.sin(t * line.freq * 2) * (line.amp * 0.3 * focus_boost);
+      const wave = Math.sin(t) * (line.amp * focus_boost) + spike + H/2;
+      if (x === 0) ctx.moveTo(x, wave); else ctx.lineTo(x, wave);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  });
+
+  // add random micro-spikes when focus is high
+  if (state.focus > 70 && Math.random() < 0.05) {
+    const x = Math.random() * W;
+    ctx.beginPath(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.globalAlpha = 0.4;
+    ctx.moveTo(x, H/2 - 30); ctx.lineTo(x, H/2 + 30); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  eegPhase += 0.035;
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER FUNCTIONS
+═══════════════════════════════════════════════════════ */
+function renderBands() {
+  const el = document.getElementById('bandsContainer');
+  el.innerHTML = Object.entries(state.bands).map(([name, b]) => `
+    <div class="band-row">
+      <span class="band-name">${name}</span>
+      <div class="band-bar-track">
+        <div class="band-bar-fill" style="width:${b.value}%;background:${b.color}" id="band_${name}"></div>
+      </div>
+      <span class="band-hz">${b.hz}</span>
+    </div>`).join('');
+}
+
+function renderThoughts() {
+  const el = document.getElementById('thoughtsGrid');
+  el.innerHTML = state.thoughts.map(t => `
+    <div class="thought-card" id="tc_${t.id}" onclick="fireThought('${t.id}')">
+      <span class="thought-shortcut">[${t.key}]</span>
+      <div class="thought-icon">${t.icon}</div>
+      <div class="thought-name">${t.name}</div>
+      <div class="thought-conf">~${t.conf}%</div>
+    </div>`).join('');
+}
+
+function renderDevices() {
+  const el = document.getElementById('devicesContainer');
+  el.innerHTML = state.devices.map(d => {
+    let controls = '';
+    if (d.type === 'light') {
+      const colors = ['#ffe680','#ffffff','#80c0ff','#ffb3ba','#b3ffb3'];
+      controls = `
+        <div class="device-slider-wrap">
+          <span style="font-size:.7rem;color:var(--text2)">🌕</span>
+          <input type="range" class="device-slider" min="0" max="100" value="${d.brightness}"
+            oninput="updateDevice('${d.id}','brightness',this.value)" />
+          <span class="slider-val">${d.brightness}%</span>
+        </div>
+        <div class="color-picker" style="margin-top:8px">
+          ${colors.map(c=>`<div class="color-dot${d.color===c?' selected':''}" style="background:${c}"
+            onclick="updateDevice('${d.id}','color','${c}')"></div>`).join('')}
+        </div>`;
+    } else if (d.type === 'music') {
+      controls = `
+        <div class="device-slider-wrap">
+          <span style="font-size:.7rem;color:var(--text2)">🔈</span>
+          <input type="range" class="device-slider" min="0" max="100" value="${d.volume}"
+            oninput="updateDevice('${d.id}','volume',this.value)" />
+          <span class="slider-val">${d.volume}%</span>
+        </div>`;
+    } else if (d.type === 'climate') {
+      controls = `
+        <div class="device-slider-wrap">
+          <span style="font-size:.7rem;color:var(--text2)">🌡️</span>
+          <input type="range" class="device-slider" min="16" max="30" value="${d.temp}"
+            oninput="updateDevice('${d.id}','temp',this.value)" />
+          <span class="slider-val">${d.temp}°C</span>
+        </div>`;
+    }
+    return `
+      <div class="device-card${d.on?' on':''}" id="dc_${d.id}">
+        <div class="device-header">
+          <div class="device-info">
+            <span class="device-icon">${d.icon}</span>
+            <div>
+              <div class="device-name">${d.name}</div>
+              <div class="device-room">${d.room}</div>
+            </div>
+          </div>
+          <button class="toggle${d.on?' on':''}" id="toggle_${d.id}"
+            onclick="toggleDevice('${d.id}')"></button>
+        </div>
+        ${d.on ? controls : ''}
+      </div>`;
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════════════════
+   ACTIONS
+═══════════════════════════════════════════════════════ */
+function fireThought(id) {
+  const t = state.thoughts.find(x => x.id === id);
+  if (!t) return;
+
+  // flash card
+  const card = document.getElementById('tc_' + id);
+  card.classList.add('active', 'firing');
+  setTimeout(() => card.classList.remove('active', 'firing'), 600);
+
+  // recognition box
+  const conf = t.conf + Math.floor(Math.random() * 6 - 3);
+  const ms = 80 + Math.floor(Math.random() * 120);
+  document.getElementById('recCommand').textContent = t.name;
+  document.getElementById('recCommand').className = 'rec-command';
+  document.getElementById('recConf').textContent = `Уверенность: ${conf}%`;
+  document.getElementById('recConf').className = 'rec-chip ok';
+  document.getElementById('recTime').textContent = `Время: ${ms}мс`;
+  document.getElementById('recStatus').textContent = '✓ Выполнено';
+
+  // execute action
+  executeAction(t.action, t.name, conf);
+
+  // reset recognition after 2s
+  setTimeout(() => {
+    document.getElementById('recCommand').textContent = 'Нет активной команды...';
+    document.getElementById('recCommand').className = 'rec-command idle';
+    document.getElementById('recConf').textContent = 'Уверенность: —';
+    document.getElementById('recConf').className = 'rec-chip';
+    document.getElementById('recTime').textContent = 'Время распознавания: —';
+    document.getElementById('recStatus').textContent = 'Ожидание';
+  }, 2000);
+}
+
+function executeAction(action, name, conf) {
+  let target = '';
+  switch(action) {
+    case 'toggle_light':
+      const light = state.devices.find(d => d.type === 'light');
+      if (light) { light.on = !light.on; target = `${light.name} → ${light.on?'ВКЛ':'ВЫКЛ'}`; renderDevices(); }
+      break;
+    case 'vol_up':
+      const m = state.devices.find(d => d.type === 'music');
+      if (m && m.on) { m.volume = Math.min(100, m.volume + 10); target = `Музыка → ${m.volume}%`; renderDevices(); }
+      break;
+    case 'vol_dn':
+      const m2 = state.devices.find(d => d.type === 'music');
+      if (m2 && m2.on) { m2.volume = Math.max(0, m2.volume - 10); target = `Музыка → ${m2.volume}%`; renderDevices(); }
+      break;
+    default:
+      target = 'Команда обработана';
+  }
+
+  addLog(name, target || action, conf);
+  state.cmdCount++;
+  document.getElementById('cmdCount').textContent = state.cmdCount;
+}
+
+function addLog(cmd, target, conf) {
+  const now = new Date();
+  const time = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+  const entry = { time, cmd, target, conf };
+  state.cmdLog.unshift(entry);
+  if (state.cmdLog.length > 20) state.cmdLog.pop();
+
+  const log = document.getElementById('cmdLog');
+  log.innerHTML = state.cmdLog.map(e => `
+    <div class="log-entry">
+      <span class="log-time">${e.time}</span>
+      <span class="log-cmd">${e.cmd}</span>
+      <span class="log-target">${e.target}</span>
+      <span class="log-conf">${e.conf}%</span>
+    </div>`).join('');
+}
+
+function toggleDevice(id) {
+  const d = state.devices.find(x => x.id === id);
+  if (d) { d.on = !d.on; renderDevices(); }
+}
+
+function updateDevice(id, prop, val) {
+  const d = state.devices.find(x => x.id === id);
+  if (d) { d[prop] = isNaN(val) ? val : Number(val); renderDevices(); }
+}
+
+function setChannel(el, ch) {
+  document.querySelectorAll('.ch-tag').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+}
+
+/* ═══════════════════════════════════════════════════════
+   SIMULATION LOOP
+═══════════════════════════════════════════════════════ */
+let simTick = 0;
+function simulateBrainState() {
+  simTick++;
+
+  // Gently drift focus
+  state.focus += (Math.random() - 0.48) * 2;
+  state.focus = Math.max(20, Math.min(99, state.focus));
+  const fv = Math.round(state.focus);
+  document.getElementById('focusValue').textContent = fv;
+  document.getElementById('focusBar').style.width = fv + '%';
+
+  // Drift band values
+  Object.keys(state.bands).forEach(name => {
+    state.bands[name].value += (Math.random() - 0.5) * 4;
+    state.bands[name].value = Math.max(5, Math.min(95, state.bands[name].value));
+    const el = document.getElementById('band_' + name);
+    if (el) el.style.width = state.bands[name].value + '%';
+  });
+
+  // Signal quality drift
+  const sq = 88 + Math.floor(Math.random() * 10);
+  document.getElementById('sigStrength').textContent = sq + '%';
+  const lat = 8 + Math.floor(Math.random() * 12);
+  document.getElementById('sigLatency').textContent = lat + 'ms';
+
+  // Session time
+  const elapsed = Math.floor((Date.now() - state.sessionStart) / 1000);
+  const mm = String(Math.floor(elapsed / 60)).padStart(2,'0');
+  const ss = String(elapsed % 60).padStart(2,'0');
+  document.getElementById('sessionTime').textContent = `${mm}:${ss}`;
+
+  // Auto-trigger random thought occasionally (low probability)
+  if (simTick % 80 === 0 && Math.random() < 0.3 && state.focus > 60) {
+    const t = state.thoughts[Math.floor(Math.random() * state.thoughts.length)];
+    fireThought(t.id);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   CALIBRATION MODAL
+═══════════════════════════════════════════════════════ */
+let calInterval = null;
+function openModal() {
+  document.getElementById('calModal').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('calModal').classList.remove('open');
+  clearInterval(calInterval);
+  document.getElementById('calProgressFill').style.width = '0%';
+  document.getElementById('calProgressText').textContent = 'Нажмите «Начать» для запуска калибровки';
+  document.getElementById('calBtn').textContent = 'Начать';
+  document.getElementById('calBtn').disabled = false;
+}
+function startCalibration() {
+  const btn = document.getElementById('calBtn');
+  btn.disabled = true; btn.textContent = 'Калибровка...';
+  let progress = 0;
+  const steps = ['Запись базового уровня...','Обучение на команде «Вправо»...','Обучение на команде «Влево»...','Обучение на команде «Вперёд»...','Финализация модели...','Калибровка завершена ✓'];
+  let step = 0;
+
+  calInterval = setInterval(() => {
+    progress += 2;
+    document.getElementById('calProgressFill').style.width = progress + '%';
+    if (progress % 20 === 0 && step < steps.length) {
+      document.getElementById('calProgressText').textContent = steps[step++];
+    }
+    if (progress >= 100) {
+      clearInterval(calInterval);
+      btn.textContent = 'Готово';
+      btn.disabled = false;
+      btn.onclick = closeModal;
+    }
+  }, 60);
+}
+
+/* ═══════════════════════════════════════════════════════
+   VIEW SWITCHER (stub)
+═══════════════════════════════════════════════════════ */
+function setView(v) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+}
+
+/* ═══════════════════════════════════════════════════════
+   KEYBOARD SHORTCUTS
+═══════════════════════════════════════════════════════ */
+document.addEventListener('keydown', e => {
+  const map = {
+    'ArrowRight': 't1', 'ArrowLeft': 't2', 'ArrowUp': 't3',
+    ' ': 't4', 'l': 't5', 'L': 't5',
+    '+': 't6', '=': 't6', '-': 't7', '_': 't7', 'Enter': 't8'
+  };
+  if (map[e.key]) { e.preventDefault(); fireThought(map[e.key]); }
+});
+
+/* ═══════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════ */
+window.addEventListener('resize', () => { resizeCanvas(); });
+resizeCanvas();
+initEEGLines();
+renderBands();
+renderThoughts();
+renderDevices();
+
+function loop() {
+  drawEEG();
+  simulateBrainState();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>

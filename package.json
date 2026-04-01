@@ -1,0 +1,16 @@
+{
+  "name": "mindsync",
+  "version": "1.0.0",
+  "description": "MindSync — нейроинтерфейс управления устройствами и компьютером с помощью мысленных команд",
+  "main": "index.html",
+  "scripts": {
+    "start": "npx serve -p 3000 .",
+    "dev": "npx serve -p 5173 ."
+  },
+  "keywords": ["bci", "neural-interface", "eeg", "mind-control", "iot"],
+  "author": "MindSync Team",
+  "license": "MIT",
+  "devDependencies": {
+    "serve": "^14.2.6"
+  }
+}
